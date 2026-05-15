@@ -1,0 +1,239 @@
+
+<style>
+  :root { --cell-size: 108px; --gap: 6px; }
+  h2.sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  #bingo-app { padding: 1.5rem 0; max-width: 660px; margin: 0 auto; font-family: var(--font-sans); }
+  #header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+  #title-block { display: flex; flex-direction: column; gap: 2px; }
+  #title-block h1 { font-size: 22px; font-weight: 500; color: var(--color-text-primary); letter-spacing: -0.5px; }
+  #title-block p { font-size: 13px; color: var(--color-text-secondary); }
+  #controls { display: flex; gap: 8px; align-items: center; }
+  button { cursor: pointer; }
+  #new-card-btn { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 14px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); }
+  #new-card-btn:hover { background: var(--color-background-secondary); }
+  #new-card-btn:active { transform: scale(0.98); }
+  #bingo-count { font-size: 13px; color: var(--color-text-secondary); background: var(--color-background-secondary); padding: 6px 12px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-tertiary); }
+  #bingo-count span { font-weight: 500; color: var(--color-text-primary); }
+  #grid { display: grid; grid-template-columns: repeat(5, var(--cell-size)); grid-template-rows: repeat(5, var(--cell-size)); gap: var(--gap); justify-content: center; }
+  .col-header { display: grid; grid-template-columns: repeat(5, var(--cell-size)); gap: var(--gap); justify-content: center; margin-bottom: var(--gap); }
+  .col-letter { width: var(--cell-size); height: 36px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 18px; font-weight: 500; color: var(--color-text-primary); letter-spacing: 2px; }
+  .cell { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; line-height: 1.3; font-family: var(--font-sans); color: var(--color-text-primary); background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); cursor: pointer; padding: 6px; transition: background 0.15s, border-color 0.15s, transform 0.1s; user-select: none; word-break: break-word; hyphens: auto; position: relative; overflow: hidden; }
+  .cell:hover { background: var(--color-background-secondary); border-color: var(--color-border-secondary); }
+  .cell:active { transform: scale(0.96); }
+  .cell.marked { background: #EAF3DE; border-color: #639922; color: #27500A; }
+  .cell.free-space { background: #EAF3DE; border-color: #639922; color: #27500A; font-weight: 500; cursor: default; }
+  .cell.bingo-line { background: #C0DD97; border-color: #3B6D11; color: #173404; }
+  .cell .mark-icon { display: none; position: absolute; top: 4px; right: 5px; font-size: 10px; color: #3B6D11; }
+  .cell.marked .mark-icon { display: block; }
+  .cell.free-space .mark-icon { display: none; }
+  #status-bar { margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; }
+  #marked-count { font-size: 13px; color: var(--color-text-secondary); }
+  #marked-count span { font-weight: 500; color: var(--color-text-primary); }
+  #bingo-banner { display: none; margin-top: 1.25rem; padding: 14px 20px; background: #EAF3DE; border: 0.5px solid #639922; border-radius: var(--border-radius-lg); }
+  #bingo-banner.show { display: flex; align-items: center; gap: 12px; }
+  #bingo-banner-text { font-size: 15px; font-weight: 500; color: #27500A; }
+  #bingo-banner-sub { font-size: 13px; color: #3B6D11; margin-top: 2px; }
+  #dismiss-btn { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: var(--border-radius-md); border: 0.5px solid #639922; background: transparent; color: #3B6D11; cursor: pointer; }
+  #dismiss-btn:hover { background: #C0DD97; }
+  @media (max-width: 580px) {
+    :root { --cell-size: 58px; }
+    .cell { font-size: 8px; padding: 3px; }
+    .col-letter { font-size: 14px; }
+    #title-block h1 { font-size: 18px; }
+  }
+</style>
+
+<div id="bingo-app">
+  <h2 class="sr-only">IT Conference Call Bingo — click squares to mark them, get 5 in a row to win</h2>
+  <div id="header">
+    <div id="title-block">
+      <h1>IT Conference Call Bingo</h1>
+      <p>Click squares as they happen. First to BINGO wins.</p>
+    </div>
+    <div id="controls">
+      <div id="bingo-count">Marked: <span id="count-num">1</span></div>
+      <button id="new-card-btn" aria-label="Generate new card">
+        <i class="ti ti-refresh" aria-hidden="true"></i> New Card
+      </button>
+    </div>
+  </div>
+
+  <div class="col-header" id="col-headers"></div>
+  <div id="grid" role="grid" aria-label="Bingo grid"></div>
+
+  <div id="status-bar">
+    <div id="marked-count"><span id="lines-count">0</span> complete line(s) — keep going!</div>
+  </div>
+
+  <div id="bingo-banner" role="alert">
+    <i class="ti ti-trophy" style="font-size:24px;color:#3B6D11;flex-shrink:0;" aria-hidden="true"></i>
+    <div>
+      <div id="bingo-banner-text">BINGO! 🎉</div>
+      <div id="bingo-banner-sub">That's a line — scream it in the Teams chat.</div>
+    </div>
+    <button id="dismiss-btn">Dismiss</button>
+  </div>
+</div>
+
+<script>
+const PHRASES = [
+  "You're on mute","Can everyone hear me?","Sorry, go ahead","Can you share your screen?","We'll take this offline",
+  "Circle back","Bandwidth issues","Can you see my screen?","Synergy","Low-hanging fruit",
+  "Deep dive","Move the needle","Ping me after","Action items","Quick wins",
+  "Parking lot this","Double-click on that","Dog barking","Background noise","Echo on the line",
+  "Who just joined?","I was multitasking","Hard stop at noon","Touch base","Going forward",
+  "Restart your machine","Try turning it off","Clear your cache","It works on my machine","Ticket created",
+  "Who's taking notes?","Wrong chat, sorry","Anyone else lagging?","Let me check the ticket","I'll send an email",
+  "Teams is being weird","My video froze","Is this recorded?","Can everyone mute?","Waiting on IT",
+  "Escalate to Tier 2","VPN issues","Sorry I was on mute","Share the doc link?","Let me pull that up",
+  "Boiling the ocean","At the end of the day","Level-set first","Just to piggyback","Align on next steps",
+  "Cloud","AI","Migrated","On-Premise","Consultant","THE DATA","Framework","Analytics","KPIs","Granular"
+];
+
+const LETTERS = ['B','I','N','G','O'];
+let cells = [];
+let markedSet = new Set();
+let bingoAnnounced = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateCard() {
+  const pool = shuffle(PHRASES).slice(0, 24);
+  pool.splice(12, 0, 'FREE');
+  return pool;
+}
+
+function checkBingo(marked) {
+  const lines = [];
+  for (let r = 0; r < 5; r++) {
+    const row = [0,1,2,3,4].map(c => r*5+c);
+    if (row.every(i => marked.has(i))) lines.push(row);
+  }
+  for (let c = 0; c < 5; c++) {
+    const col = [0,1,2,3,4].map(r => r*5+c);
+    if (col.every(i => marked.has(i))) lines.push(col);
+  }
+  const d1 = [0,6,12,18,24];
+  const d2 = [4,8,12,16,20];
+  if (d1.every(i => marked.has(i))) lines.push(d1);
+  if (d2.every(i => marked.has(i))) lines.push(d2);
+  return lines;
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  const headers = document.getElementById('col-headers');
+  headers.innerHTML = '';
+  LETTERS.forEach(l => {
+    const d = document.createElement('div');
+    d.className = 'col-letter';
+    d.textContent = l;
+    headers.appendChild(d);
+  });
+
+  grid.innerHTML = '';
+  cells.forEach((phrase, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.setAttribute('role', 'gridcell');
+    cell.setAttribute('aria-label', phrase + (i === 12 ? ' (free space)' : ''));
+    if (i === 12) {
+      cell.classList.add('free-space');
+      cell.innerHTML = `<strong style="font-size:12px;">FREE</strong>`;
+      cell.setAttribute('aria-pressed', 'true');
+    } else {
+      cell.innerHTML = `<span class="mark-icon"><i class="ti ti-check" aria-hidden="true"></i></span><span>${phrase}</span>`;
+      cell.setAttribute('aria-pressed', markedSet.has(i) ? 'true' : 'false');
+      if (markedSet.has(i)) cell.classList.add('marked');
+      cell.addEventListener('click', () => toggle(i));
+    }
+    grid.appendChild(cell);
+  });
+  updateBingoLines();
+  updateCounters();
+}
+
+function toggle(i) {
+  if (markedSet.has(i)) {
+    markedSet.delete(i);
+    bingoAnnounced = false;
+    document.getElementById('bingo-banner').classList.remove('show');
+  } else {
+    markedSet.add(i);
+  }
+  const el = document.getElementById('grid').children[i];
+  if (el) {
+    if (markedSet.has(i)) {
+      el.classList.add('marked');
+      el.setAttribute('aria-pressed', 'true');
+    } else {
+      el.classList.remove('marked');
+      el.setAttribute('aria-pressed', 'false');
+    }
+  }
+  updateBingoLines();
+  updateCounters();
+  checkAndAnnounce();
+}
+
+function updateBingoLines() {
+  const lines = checkBingo(markedSet);
+  const winSet = new Set(lines.flat());
+  const gridEls = document.getElementById('grid').children;
+  for (let i = 0; i < 25; i++) {
+    if (winSet.has(i)) gridEls[i].classList.add('bingo-line');
+    else gridEls[i].classList.remove('bingo-line');
+  }
+  const sb = document.getElementById('marked-count');
+  if (lines.length === 0) sb.innerHTML = `<span id="lines-count">0</span> complete line(s) — keep going!`;
+  else if (lines.length === 1) sb.innerHTML = `<span id="lines-count">1</span> complete line — BINGO!`;
+  else sb.innerHTML = `<span id="lines-count">${lines.length}</span> complete lines — absolute legend!`;
+}
+
+function updateCounters() {
+  const n = document.getElementById('count-num');
+  if (n) n.textContent = markedSet.size + 1;
+}
+
+function checkAndAnnounce() {
+  if (bingoAnnounced) return;
+  const lines = checkBingo(markedSet);
+  if (lines.length > 0) {
+    bingoAnnounced = true;
+    const banner = document.getElementById('bingo-banner');
+    banner.classList.add('show');
+    const subs = [
+      "That's a line — scream it in the Teams chat.",
+      "Congratulations, you've survived the call.",
+      "Winner! Now mute yourself and celebrate.",
+      "BINGO achieved. Still 20 minutes left though.",
+      "You win! The meeting continues regardless.",
+      "Someone said THE DATA and here we are."
+    ];
+    document.getElementById('bingo-banner-sub').textContent = subs[Math.floor(Math.random()*subs.length)];
+  }
+}
+
+function newCard() {
+  cells = generateCard();
+  markedSet = new Set([12]);
+  bingoAnnounced = false;
+  document.getElementById('bingo-banner').classList.remove('show');
+  render();
+}
+
+document.getElementById('new-card-btn').addEventListener('click', newCard);
+document.getElementById('dismiss-btn').addEventListener('click', () => {
+  document.getElementById('bingo-banner').classList.remove('show');
+});
+
+newCard();
+</script>
